@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Smart Checkout Detector</title>
+<style>
+  /* ── Reset & Base ───────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --border:    #30363d;
+    --accent:    #238636;
+    --accent2:   #1f6feb;
+    --warn:      #d29922;
+    --danger:    #da3633;
+    --text:      #c9d1d9;
+    --muted:     #8b949e;
+    --radius:    10px;
+    --font:      'Segoe UI', system-ui, sans-serif;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ─────────────────────────────────────────── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 1.1rem; font-weight: 700; letter-spacing: .4px;
+  }
+  .logo-icon { font-size: 1.5rem; }
+  .badge {
+    padding: 2px 10px; border-radius: 20px;
+    font-size: .72rem; font-weight: 600; text-transform: uppercase;
+  }
+  .badge-live  { background: #1a4a2a; color: #3fb950; border: 1px solid #238636; }
+  .badge-demo  { background: #2d2416; color: #e3b341; border: 1px solid #d29922; }
+  .header-right { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: .85rem; }
+
+  /* ── Layout ─────────────────────────────────────────── */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    grid-template-rows: auto 1fr;
+    gap: 16px;
+    padding: 16px 24px;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  /* ── Stat Cards ─────────────────────────────────────── */
+  .stat-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 6px;
+    transition: border-color .2s;
+  }
+  .stat-card:hover { border-color: var(--accent2); }
+  .stat-label { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .stat-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+  .stat-sub   { font-size: .78rem; color: var(--muted); }
+  .val-green  { color: #3fb950; }
+  .val-blue   { color: #58a6ff; }
+  .val-yellow { color: #e3b341; }
+  .val-red    { color: #f85149; }
+
+  /* ── Video Panel ─────────────────────────────────────── */
+  .video-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: .88rem; font-weight: 600;
+  }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #f85149; animation: pulse 1.2s infinite;
+    display: inline-block; margin-right: 6px;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; } 50% { opacity: .35; }
+  }
+  .video-wrap {
+    position: relative;
+    background: #000;
+    aspect-ratio: 4/3;
+    overflow: hidden;
+  }
+  .video-wrap img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .video-overlay {
+    position: absolute; inset: 0;
+    pointer-events: none;
+  }
+  /* Zone highlight boxes drawn via CSS pseudo for demo */
+  .zone-scan {
+    position: absolute; left: 0; top: 0; width: 50%; height: 100%;
+    border-right: 2px dashed rgba(255,255,0,.35);
+    background: rgba(255,255,0,.03);
+  }
+  .zone-bag {
+    position: absolute; right: 0; top: 0; width: 50%; height: 100%;
+    background: rgba(0,150,255,.03);
+  }
+
+  /* ── Alert Panel ─────────────────────────────────────── */
+  .alert-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .alert-list {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 520px;
+    padding: 8px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .alert-list::-webkit-scrollbar { width: 6px; }
+  .alert-list::-webkit-scrollbar-track { background: transparent; }
+  .alert-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .alert-card {
+    border-radius: 8px;
+    padding: 12px 14px;
+    border-left: 3px solid transparent;
+    background: rgba(255,255,255,.03);
+    transition: opacity .3s;
+    animation: slideIn .25s ease;
+    cursor: default;
+  }
+  @keyframes slideIn {
+    from { transform: translateX(12px); opacity: 0; }
+    to   { transform: translateX(0);    opacity: 1; }
+  }
+  .alert-card.high   { border-color: var(--danger);  background: rgba(218,54,51,.08); }
+  .alert-card.medium { border-color: var(--warn);    background: rgba(210,153,34,.08); }
+  .alert-card.low    { border-color: var(--accent2); background: rgba(31,111,235,.08); }
+  .alert-card.acked  { opacity: .45; }
+
+  .alert-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .alert-type { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  .alert-time { font-size: .72rem; color: var(--muted); }
+  .alert-msg  { font-size: .83rem; line-height: 1.4; }
+  .ack-btn {
+    margin-top: 8px;
+    font-size: .72rem; padding: 3px 10px;
+    border-radius: 5px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted);
+    cursor: pointer; transition: all .15s;
+  }
+  .ack-btn:hover { background: var(--border); color: var(--text); }
+
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    color: var(--muted); gap: 10px; padding: 40px;
+    text-align: center;
+  }
+  .empty-icon { font-size: 2.5rem; }
+
+  /* ── Footer ──────────────────────────────────────────── */
+  footer {
+    text-align: center;
+    padding: 10px;
+    font-size: .75rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Alert toast (top-right flash) ──────────────────── */
+  #toast-container {
+    position: fixed; top: 70px; right: 20px; z-index: 999;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .toast {
+    background: #1c0a0a; border: 1px solid var(--danger);
+    color: #f85149; padding: 10px 16px;
+    border-radius: 8px; font-size: .83rem; font-weight: 600;
+    animation: toastIn .3s ease, toastOut .4s ease 4.6s forwards;
+    max-width: 320px;
+  }
+  .toast.medium { background: #1a1208; border-color: var(--warn); color: var(--warn); }
+  @keyframes toastIn  { from { transform: translateX(30px); opacity: 0; } }
+  @keyframes toastOut { to   { transform: translateX(30px); opacity: 0; } }
+
+  /* ── Responsive ──────────────────────────────────────── */
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .stat-row { grid-template-columns: repeat(2, 1fr); }
+    .alert-panel { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-icon">🛒</span>
+    Smart Checkout Detector
+    <span class="badge badge-live" id="mode-badge">LIVE</span>
+  </div>
+  <div class="header-right">
+    <span id="clock">--:--:--</span>
+    <span>|</span>
+    <span id="status-text">Initializing…</span>
+  </div>
+</header>
+
+<div id="toast-container"></div>
+
+<main>
+  <!-- Stat Row -->
+  <div class="stat-row">
+    <div class="stat-card">
+      <div class="stat-label">Items Detected</div>
+      <div class="stat-value val-blue" id="stat-items">0</div>
+      <div class="stat-sub">total this session</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Scans Recorded</div>
+      <div class="stat-value val-green" id="stat-scans">0</div>
+      <div class="stat-sub">successful scans</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Suspicious Events</div>
+      <div class="stat-value val-yellow" id="stat-suspicious">0</div>
+      <div class="stat-sub">alerts triggered</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Frames Processed</div>
+      <div class="stat-value val-blue" id="stat-frames">0</div>
+      <div class="stat-sub">last scan: <span id="stat-last-scan">—</span></div>
+    </div>
+  </div>
+
+  <!-- Video Feed -->
+  <div class="video-panel">
+    <div class="panel-header">
+      <span><span class="live-dot"></span>Live Camera Feed</span>
+      <span style="color:var(--muted);font-size:.78rem" id="fps-label">YOLOv8 inference</span>
+    </div>
+    <div class="video-wrap">
+      <img id="video-feed" src="/video_feed" alt="Live Feed"/>
+      <div class="video-overlay">
+        <div class="zone-scan"></div>
+        <div class="zone-bag"></div>
+      </div>
+    </div>
+    <div style="padding:10px 16px; font-size:.78rem; color:var(--muted); border-top:1px solid var(--border)">
+      Left half = Scan Zone &nbsp;|&nbsp; Right half = Bag Zone &nbsp;|&nbsp;
+      Yellow line = zone boundary
+    </div>
+  </div>
+
+  <!-- Alert Panel -->
+  <div class="alert-panel">
+    <div class="panel-header">
+      🚨 Alert Feed
+      <span style="color:var(--muted);font-size:.78rem" id="alert-count">0 alerts</span>
+    </div>
+    <div class="alert-list" id="alert-list">
+      <div class="empty-state">
+        <div class="empty-icon">✅</div>
+        <strong>All clear</strong>
+        <span style="font-size:.82rem">No suspicious activity detected yet.</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Smart Checkout Detector · Edge AI Prototype · All processing local
+</footer>
+
+<script>
+  // ── State ──────────────────────────────────────────────
+  let knownAlertIds = new Set();
+  let totalAlerts = 0;
+
+  // ── Clock ──────────────────────────────────────────────
+  function updateClock() {
+    document.getElementById('clock').textContent =
+      new Date().toLocaleTimeString();
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── Stats polling ──────────────────────────────────────
+  async function fetchStats() {
+    try {
+      const r = await fetch('/api/stats');
+      const s = await r.json();
+      document.getElementById('stat-items').textContent = s.total_items_detected;
+      document.getElementById('stat-scans').textContent = s.total_scans_detected;
+      document.getElementById('stat-suspicious').textContent = s.suspicious_events;
+      document.getElementById('stat-frames').textContent = s.frames_processed.toLocaleString();
+      document.getElementById('stat-last-scan').textContent =
+        s.last_scan_ago != null ? s.last_scan_ago + 's ago' : '—';
+      document.getElementById('status-text').textContent = '● Running';
+    } catch(e) {
+      document.getElementById('status-text').textContent = '⚠ Connection error';
+    }
+  }
+  setInterval(fetchStats, 2000);
+  fetchStats();
+
+  // ── Alert polling ──────────────────────────────────────
+  async function fetchAlerts() {
+    try {
+      const r = await fetch('/api/alerts?limit=30');
+      const alerts = await r.json();
+
+      // Find new alerts
+      const newAlerts = alerts.filter(a => !knownAlertIds.has(a.alert_id));
+      newAlerts.forEach(a => {
+        knownAlertIds.add(a.alert_id);
+        showToast(a);
+      });
+
+      renderAlerts(alerts);
+    } catch(e) { /* swallow */ }
+  }
+
+  function renderAlerts(alerts) {
+    const list = document.getElementById('alert-list');
+    document.getElementById('alert-count').textContent = `${alerts.length} alert${alerts.length !== 1 ? 's' : ''}`;
+
+    if (alerts.length === 0) {
+      list.innerHTML = `<div class="empty-state">
+        <div class="empty-icon">✅</div>
+        <strong>All clear</strong>
+        <span style="font-size:.82rem">No suspicious activity detected yet.</span>
+      </div>`;
+      return;
+    }
+
+    list.innerHTML = alerts.map(a => `
+      <div class="alert-card ${a.severity} ${a.acknowledged ? 'acked' : ''}" id="ac-${a.alert_id}">
+        <div class="alert-top">
+          <span class="alert-type">${formatType(a.alert_type)}</span>
+          <span class="alert-time">${a.timestamp_str}</span>
+        </div>
+        <div class="alert-msg">${a.message}</div>
+        ${!a.acknowledged ? `<button class="ack-btn" onclick="ackAlert('${a.alert_id}')">Acknowledge</button>` : ''}
+      </div>
+    `).join('');
+  }
+
+  function formatType(t) {
+    return t.replace(/_/g,' ');
+  }
+
+  async function ackAlert(alertId) {
+    await fetch(`/api/alerts/acknowledge/${alertId}`, { method: 'POST' });
+    const card = document.getElementById(`ac-${alertId}`);
+    if (card) card.classList.add('acked');
+    fetchAlerts();
+  }
+
+  // ── Toast notifications ────────────────────────────────
+  function showToast(alert) {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = `toast ${alert.severity}`;
+    toast.textContent = alert.message;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 5100);
+  }
+
+  setInterval(fetchAlerts, 2500);
+  fetchAlerts();
+
+  // ── Video error recovery ───────────────────────────────
+  const videoImg = document.getElementById('video-feed');
+  videoImg.onerror = () => {
+    setTimeout(() => { videoImg.src = '/video_feed?' + Date.now(); }, 2000);
+  };
+</script>
+</body>
+</html>

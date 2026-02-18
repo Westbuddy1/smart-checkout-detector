@@ -1,0 +1,14 @@
+# Smart Checkout Detector - Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core
+flask>=3.0.0
+opencv-python>=4.9.0
+numpy>=1.26.0
+
+# AI / Computer Vision
+ultralytics>=8.1.0        # YOLOv8 — auto-downloads weights on first run
+
+# Optional: GPU acceleration (uncomment if you have CUDA)
+# torch>=2.1.0+cu118
+# torchvision>=0.16.0+cu118

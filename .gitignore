@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+venv/
+env/
+.env
+
+# YOLOv8 model weights (large files)
+*.pt
+*.onnx
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/
